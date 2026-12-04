@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>F10 Pro - Etiquetador de Torres ATP</title>
+  <title>F10 ATP - Etiquetado Equipos en Torre</title>
+  <link href="https://googleapis.com" rel="stylesheet">
   <style>
     :root {
       --bg-body: #eef1f5; --bg-panel: #ffffff; --text-main: #222222;
@@ -17,7 +18,8 @@
     body { font-family: Arial, sans-serif; background: var(--bg-body); margin: 0; padding: 12px; color: var(--text-main); transition: background 0.2s, color 0.2s; }
     .panel { background: var(--bg-panel); padding: 12px 18px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); max-width: 1440px; margin: 0 auto 10px auto; }
     .encabezado-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; flex-wrap: wrap; }
-    h2 { margin: 0; color: #d32f2f; font-size: 20px; }
+    h2 { margin: 0; font-family: 'Montserrat', sans-serif; font-weight: 800; color: #e53935; font-size: 18px; letter-spacing: 0.6px; text-transform: uppercase; }
+    h2 span { color: var(--text-main); border-bottom: 2px solid #e53935; padding-bottom: 2px; }
     .acciones-top { display: flex; gap: 10px; align-items: center; }
     .fila-controles { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 8px; }
     .caja { display: flex; flex-direction: column; font-size: 11px; font-weight: bold; }
@@ -52,7 +54,7 @@
 <body>
 <div class="panel">
   <div class="encabezado-top">
-    <h2>F10 Pro - Etiquetador Automático de Torres (ATP)</h2>
+    <h2 id="tituloPrincipal">F10 ATP - ETIQUETADO EQUIPOS EN TORRE DEL SITE <span id="lblTituloSitio">[ESTACIÓN]</span></h2>
     <div class="acciones-top">
       <button class="btn-tema" id="btnTema">🌙 Modo Oscuro</button>
       <button class="btn-descarga-grande" id="btnGuardar">⬇ DESCARGAR IMAGEN FINAL (Ctrl+S)</button>
@@ -65,7 +67,7 @@
       <input type="file" id="inputFoto" accept="image/*">
     </div>
     <div class="caja">
-      <label>Nombre del Sitio:</label>
+      <label>Nombre de la Estación:</label>
       <input type="text" id="txtNombreTorre" placeholder="Ej. WIRACOCHA TEMP" style="width: 185px; font-weight:bold;">
     </div>
     <button class="btn-azul" id="btnTogglePegar">2. Pegar Tabla Web ATP</button>
@@ -123,10 +125,16 @@
   const ctx = canvas.getContext('2d');
   const estado = document.getElementById('estado');
   const inputNombreTorre = document.getElementById('txtNombreTorre');
+  const lblTituloSitio = document.getElementById('lblTituloSitio');
   const listaIzqUI = document.getElementById('listaEquiposIzq');
   const listaDerUI = document.getElementById('listaEquiposDer');
   const panelDer = document.getElementById('panelDer');
   const btnTema = document.getElementById('btnTema');
+
+  function actualizarTituloSitio() {
+    const nombre = inputNombreTorre.value.trim().toUpperCase();
+    lblTituloSitio.textContent = nombre || '[ESTACIÓN]';
+  }
 
   function aplicarTema(esOscuro) {
     document.body.classList.toggle('oscuro', esOscuro);
@@ -142,7 +150,6 @@
   let mouseActual = { x: -999, y: -999 }, seMovioElMouse = false;
   let zoom = 1, panX = 0, panY = 0, paneando = false, inicioPan = { x: 0, y: 0 };
   let modoRecorte = false, cajaRecorte = null, esquinaRecorteActiva = null;
-
   function guardarSesionLocal() {
     try {
       localStorage.setItem('f10_sesion', JSON.stringify({
@@ -157,6 +164,7 @@
       const data = JSON.parse(localStorage.getItem('f10_sesion'));
       if (data && data.equipos && data.equipos.length) {
         inputNombreTorre.value = data.nombreTorre || '';
+        actualizarTituloSitio();
         equiposCrudos = data.equiposCrudos || [];
         equipos = data.equipos || [];
         etiquetas = data.etiquetas || [];
@@ -165,7 +173,10 @@
       }
     } catch (e) {}
   }
-  inputNombreTorre.addEventListener('input', guardarSesionLocal);
+  inputNombreTorre.addEventListener('input', () => {
+    actualizarTituloSitio();
+    guardarSesionLocal();
+  });
 
   function aplicarTransformacion() {
     canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
@@ -206,7 +217,6 @@
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
 
-    // Si hay 2, 3 o 4 operadores, divide la mitad a la izquierda y la mitad a la derecha de la foto
     const usarAmbosLados = operadoresPresentes.length >= 2;
     panelDer.style.display = usarAmbosLados ? 'flex' : 'none';
     const mitad = Math.ceil(operadoresPresentes.length / 2);
@@ -255,6 +265,7 @@
     img.src = URL.createObjectURL(blob);
     if (nombreArchivo && !inputNombreTorre.value.trim()) {
       inputNombreTorre.value = nombreArchivo.replace(/\.[^/.]+$/, "").replace(/\s+/g, " ");
+      actualizarTituloSitio();
     }
   }
   document.getElementById('inputFoto').addEventListener('change', e => e.target.files[0] && cargarImagenDesdeBlob(e.target.files[0], e.target.files[0].name));
@@ -382,7 +393,6 @@
       ctx.fillStyle = esHover ? '#00c853' : '#ff0000';
       ctx.lineWidth = (esHover ? 3.5 : 2.5) * escala;
 
-      // Flecha recta directa sin codo
       ctx.beginPath(); ctx.moveTo(item.tx, item.ty); ctx.lineTo(item.px, item.py); ctx.stroke();
 
       const ang = Math.atan2(item.py - item.ty, item.px - item.tx), tam = 12 * escala;
@@ -559,7 +569,7 @@
   function descargarImagen() {
     if (!imagenBase) return;
     redibujar(true);
-    const sitio = (inputNombreTorre.value.trim() || 'SITIO_ATP').replace(/[\\/:*?"<>|]/g, '').trim();
+    const sitio = (inputNombreTorre.value.trim() || 'ESTACION_ATP').replace(/[\\/:*?"<>|]/g, '').trim();
     const a = document.createElement('a');
     a.download = `DIAGRAMA EQUIPOS EN TORRE ${sitio}.jpg`;
     a.href = canvas.toDataURL('image/jpeg', 0.95);
