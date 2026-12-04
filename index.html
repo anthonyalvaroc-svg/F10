@@ -3,8 +3,6 @@
 <head>
   <meta charset="UTF-8">
   <title>F10 Pro - Etiquetador de Torres ATP</title>
-  <script src="https://jsdelivr.net"></script>
-  <script src="https://jsdelivr.net"></script>
   <style>
     body { font-family: Arial, sans-serif; background: #eef1f5; margin: 0; padding: 15px; color: #222; }
     .panel { background: #fff; padding: 15px 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); max-width: 1200px; margin: 0 auto 12px auto; }
@@ -23,7 +21,7 @@
     .atajos { font-size: 11px; color: #555; margin-top: 6px; }
     .modal-pegar { display: none; margin-top: 10px; background: #f9f9f9; padding: 10px; border: 1px solid #ccc; border-radius: 6px; }
     textarea { width: 100%; height: 90px; font-family: monospace; font-size: 12px; margin-bottom: 6px; }
-    .contenedor-canvas { position: relative; overflow: hidden; max-width: 1200px; height: 75vh; margin: 0 auto; background: #cfd8dc; border-radius: 8px; border: 2px solid #b0bec5; display: flex; justify-content: center; align-items: center; }
+    .contenedor-canvas { position: relative; overflow: hidden; max-width: 1200px; height: 75vh; margin: 0 auto; background: #cfd8dc; border-radius: 8px; border: 2px solid #b0bec5; display: block; }
     canvas#lienzo { transform-origin: 0 0; cursor: crosshair; box-shadow: 0 3px 10px rgba(0,0,0,0.3); background: #fff; }
     canvas#lupa { position: fixed; top: 20px; right: 20px; width: 160px; height: 160px; border: 3px solid #b71c1c; border-radius: 50%; box-shadow: 0 4px 12px rgba(0,0,0,0.4); pointer-events: none; display: none; z-index: 999; background: #fff; }
   </style>
@@ -75,11 +73,9 @@
   <canvas id="lienzo"></canvas>
 </div>
 <canvas id="lupa" width="160" height="160"></canvas>
+<script src="https://jsdelivr.net" defer></script>
+<script src="https://jsdelivr.net" defer></script>
 <script>
-  if (window.pdfjsLib) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://jsdelivr.net';
-  }
-
   const visor = document.getElementById('visor');
   const canvas = document.getElementById('lienzo');
   const ctx = canvas.getContext('2d');
@@ -118,7 +114,6 @@
     zoom = nuevoZoom;
     aplicarTransformacion();
   }, { passive: false });
-
   function cargarImagenDesdeBlob(blob, nombreArchivo) {
     const img = new Image();
     img.onload = function() {
@@ -162,46 +157,36 @@
     prepararListaFinal();
   });
 
-  document.getElementById('chkAgruparRRU').addEventListener('change', () => {
-    if (equiposCrudos.length) prepararListaFinal();
-  });
+  document.getElementById('chkAgruparRRU').addEventListener('change', () => { if (equiposCrudos.length) prepararListaFinal(); });
 
   function prepararListaFinal() {
     if (!equiposCrudos.length) { estado.textContent = "No se hallaron equipos EXISTENTE o NUEVA."; return; }
     const agrupar = document.getElementById('chkAgruparRRU').checked;
-
     if (!agrupar) {
       equipos = equiposCrudos.map(eq => ({ etiqueta: `${eq.tipo} ${eq.item}`, altura: eq.altura, lado: eq.lado }));
     } else {
       const noRRU = equiposCrudos.filter(e => e.tipo !== 'RRU');
       const rrus = equiposCrudos.filter(e => e.tipo === 'RRU').sort((a, b) => b.altura - a.altura);
       const gruposRRU = [];
-
       rrus.forEach(rru => {
         const grupo = gruposRRU.find(g => Math.abs(g.altura - rru.altura) <= 0.35 && g.items.length < 3);
         if (grupo) grupo.items.push(rru.item);
         else gruposRRU.push({ items: [rru.item], altura: rru.altura, lado: rru.lado });
       });
-
       equipos = [
         ...noRRU.map(o => ({ etiqueta: `${o.tipo} ${o.item}`, altura: o.altura, lado: o.lado })),
-        ...gruposRRU.map(g => ({
-          etiqueta: g.items.length > 1 ? `RRU ${g.items.join(', ')}` : `RRU ${g.items[0]}`,
-          altura: g.altura,
-          lado: g.lado
-        }))
+        ...gruposRRU.map(g => ({ etiqueta: g.items.length > 1 ? `RRU ${g.items.join(', ')}` : `RRU ${g.items[0]}`, altura: g.altura, lado: g.lado }))
       ];
     }
-
     equipos.sort((a, b) => b.altura - a.altura);
     etiquetas = []; ladoManual = null; modoAutoAltura = 0; redibujar(); actualizarEstado();
   }
 
   async function leerPDF(archivo) {
-    if (!window.pdfjsLib) throw new Error("No cargó el lector PDF. Revisa tu conexión.");
+    if (!window.pdfjsLib) throw new Error("El lector PDF aún está cargando. Intenta de nuevo en 2 segundos.");
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://jsdelivr.net';
     const pdf = await pdfjsLib.getDocument({ data: await archivo.arrayBuffer() }).promise;
     const lista = [], regex = /(\d+)\s+(EXISTENTE|NUEVA)\s+\S+\s+(RF|RRU|MW|TMA|GPS)\s+([\d.]+)\s+([\d.]+)/g;
-
     for (let i = 1; i <= pdf.numPages; i++) {
       const contenido = await (await pdf.getPage(i)).getTextContent();
       const texto = contenido.items.map(item => item.str).join(' ');
@@ -306,10 +291,7 @@
     }
   });
 
-  canvas.addEventListener('dblclick', e => {
-    if (!imagenBase) return;
-    borrarEnPosicion(obtenerCoords(e));
-  });
+  canvas.addEventListener('dblclick', e => { if (imagenBase) borrarEnPosicion(obtenerCoords(e)); });
 
   function borrarEnPosicion({ x, y }) {
     const radio = 30 * Math.max(1, canvas.width / 1000);
