@@ -1,0 +1,4 @@
+﻿opencv-python
+pdfplumber
+pandas
+openpyxl
