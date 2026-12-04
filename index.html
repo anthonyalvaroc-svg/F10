@@ -23,8 +23,8 @@
     .atajos { font-size: 11px; color: #555; margin-top: 6px; }
     .modal-pegar { display: none; margin-top: 10px; background: #f9f9f9; padding: 10px; border: 1px solid #ccc; border-radius: 6px; }
     textarea { width: 100%; height: 90px; font-family: monospace; font-size: 12px; margin-bottom: 6px; }
-    .contenedor-canvas { position: relative; text-align: center; overflow: auto; max-width: 1200px; margin: 0 auto; background: #cfd8dc; border-radius: 8px; padding: 10px; }
-    canvas#lienzo { max-width: 100%; height: auto; cursor: crosshair; box-shadow: 0 3px 10px rgba(0,0,0,0.3); background: #fff; }
+    .contenedor-canvas { position: relative; overflow: hidden; max-width: 1200px; height: 75vh; margin: 0 auto; background: #cfd8dc; border-radius: 8px; border: 2px solid #b0bec5; display: flex; justify-content: center; align-items: center; }
+    canvas#lienzo { transform-origin: 0 0; cursor: crosshair; box-shadow: 0 3px 10px rgba(0,0,0,0.3); background: #fff; }
     canvas#lupa { position: fixed; top: 20px; right: 20px; width: 160px; height: 160px; border: 3px solid #b71c1c; border-radius: 50%; box-shadow: 0 4px 12px rgba(0,0,0,0.4); pointer-events: none; display: none; z-index: 999; background: #fff; }
   </style>
 </head>
@@ -51,7 +51,8 @@
   <div class="fila-controles">
     <button class="btn-azul" id="btnLado">Invertir Lado (Espacio)</button>
     <button class="btn-naranja" id="btnDeshacer">Deshacer (Ctrl+Z)</button>
-    <button class="btn-gris" id="btnReiniciar">Reiniciar</button>
+    <button class="btn-gris" id="btnResetZoom">Centrar Zoom (100%)</button>
+    <button class="btn-gris" id="btnReiniciar">Reiniciar Todo</button>
     <button class="btn-verde" id="btnGuardar">Descargar Foto Final (Ctrl+S)</button>
     <div class="caja">
       <label>Texto: <span id="lblTam">18</span>px</label>
@@ -67,10 +68,10 @@
   </div>
 
   <div class="barra-estado" id="estado">Sube o pega (Ctrl+V) la foto de la torre y carga tu lista de equipos.</div>
-  <div class="atajos"><b>Atajos:</b> [Clic Izq] Colocar/Arrastrar punta o texto | [Espacio / Clic Der] Invertir lado | [Supr] Borrar etiqueta bajo el cursor | [Ctrl+Z] Deshacer | [Ctrl+S] Descargar</div>
+  <div class="atajos"><b>Controles:</b> [Rueda Mouse] Zoom | [Alt + Arrastrar] Mover foto | [Clic Izq] Colocar o arrastrar punta/texto | [Espacio / Clic Der] Invertir lado | [Supr] Borrar bajo cursor | [Ctrl+S] Descargar</div>
 </div>
 
-<div class="contenedor-canvas">
+<div class="contenedor-canvas" id="visor">
   <canvas id="lienzo"></canvas>
 </div>
 <canvas id="lupa" width="160" height="160"></canvas>
@@ -79,6 +80,7 @@
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://jsdelivr.net';
   }
 
+  const visor = document.getElementById('visor');
   const canvas = document.getElementById('lienzo');
   const ctx = canvas.getContext('2d');
   const lupa = document.getElementById('lupa');
@@ -88,13 +90,40 @@
 
   let imagenBase = null, equiposCrudos = [], equipos = [], etiquetas = [], ladoManual = null;
   let modoAutoAltura = 0, puntoCima = null, arrastrandoIdx = -1, piezaArrastrada = null;
-  let mouseActual = { x: -999, y: -999 };
+  let hoverIdx = -1, hoverPieza = null, mouseActual = { x: -999, y: -999 };
+  let zoom = 1, panX = 0, panY = 0, paneando = false, inicioPan = { x: 0, y: 0 };
+
+  function aplicarTransformacion() {
+    canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+  }
+
+  function resetearVista() {
+    if (!imagenBase) return;
+    const escalaAjuste = Math.min((visor.clientWidth - 20) / canvas.width, (visor.clientHeight - 20) / canvas.height, 1);
+    zoom = escalaAjuste;
+    panX = (visor.clientWidth - canvas.width * zoom) / 2;
+    panY = (visor.clientHeight - canvas.height * zoom) / 2;
+    aplicarTransformacion();
+  }
+
+  visor.addEventListener('wheel', e => {
+    if (!imagenBase) return;
+    e.preventDefault();
+    const rect = visor.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const factor = e.deltaY < 0 ? 1.18 : 0.85;
+    const nuevoZoom = Math.min(Math.max(0.2, zoom * factor), 6);
+    panX = mx - (mx - panX) * (nuevoZoom / zoom);
+    panY = my - (my - panY) * (nuevoZoom / zoom);
+    zoom = nuevoZoom;
+    aplicarTransformacion();
+  }, { passive: false });
 
   function cargarImagenDesdeBlob(blob, nombreArchivo) {
     const img = new Image();
     img.onload = function() {
       imagenBase = img; canvas.width = img.width; canvas.height = img.height;
-      etiquetas = []; redibujar(); actualizarEstado();
+      etiquetas = []; resetearVista(); redibujar(); actualizarEstado();
     };
     img.src = URL.createObjectURL(blob);
     if (nombreArchivo && !inputNombreTorre.value.trim()) {
@@ -176,12 +205,9 @@
     for (let i = 1; i <= pdf.numPages; i++) {
       const contenido = await (await pdf.getPage(i)).getTextContent();
       const texto = contenido.items.map(item => item.str).join(' ');
-
       if (i === 1) {
         const matchSitio = texto.match(/NOMBRE DEL SITIO\s+([A-Z0-9\s\-_]+?)\s+CODIGO DEL SITIO/i);
-        if (matchSitio && matchSitio[1]) {
-          inputNombreTorre.value = matchSitio[1].trim().replace(/\s+/g, "_");
-        }
+        if (matchSitio && matchSitio[1]) inputNombreTorre.value = matchSitio[1].trim().replace(/\s+/g, "_");
       }
       let m;
       while ((m = regex.exec(texto)) !== null) {
@@ -215,26 +241,30 @@
     });
   }
   function actualizarEstado() {
-    if (modoAutoAltura === 1) estado.textContent = "AUTO-ORDENAR (1/2): Haz clic sobre el EQUIPO MÁS ALTO visible en la foto.";
-    else if (modoAutoAltura === 2) estado.textContent = "AUTO-ORDENAR (2/2): Ahora haz clic sobre el EQUIPO MÁS BAJO visible en la foto.";
+    if (modoAutoAltura === 1) estado.textContent = "AUTO-ORDENAR (1/2): Haz clic en el CENTRO del equipo más ALTO visible.";
+    else if (modoAutoAltura === 2) estado.textContent = "AUTO-ORDENAR (2/2): Ahora haz clic en el CENTRO del equipo más BAJO visible.";
     else if (!imagenBase && !equipos.length) estado.textContent = "Sube o pega (Ctrl+V) la foto de la torre y carga tu lista de equipos.";
     else if (!imagenBase) estado.textContent = `Lista lista (${equipos.length} etiquetas). Sube o pega la foto.`;
     else if (!equipos.length) estado.textContent = "Foto cargada. Sube PDF/Excel o usa 'Pegar Tabla Web ATP'.";
     else if (etiquetas.length < equipos.length) {
       const act = equipos[etiquetas.length], lado = ladoManual || act.lado;
       estado.textContent = `[${etiquetas.length + 1}/${equipos.length}] Clic en: ${act.etiqueta} (${lado === 'IZQ' ? 'Izquierda' : 'Derecha'})`;
-    } else estado.textContent = "¡Completado! Arrastra punta o texto para afinar y descarga con Ctrl+S.";
+    } else estado.textContent = "¡Completado! Usa la rueda del mouse para hacer zoom, afina puntas/textos y descarga con Ctrl+S.";
   }
 
-  function redibujar() {
+  function redibujar(paraExportar = false) {
     if (!imagenBase) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(imagenBase, 0, 0);
     const escala = Math.max(1, canvas.width / 1000);
     const tamFuente = parseInt(document.getElementById('rangoTam').value) * escala;
 
-    etiquetas.forEach(item => {
-      ctx.strokeStyle = '#ff0000'; ctx.fillStyle = '#ff0000'; ctx.lineWidth = 2.5 * escala;
+    etiquetas.forEach((item, idx) => {
+      const esHover = !paraExportar && (idx === hoverIdx || idx === arrastrandoIdx);
+      ctx.strokeStyle = esHover ? '#00c853' : '#ff0000';
+      ctx.fillStyle = esHover ? '#00c853' : '#ff0000';
+      ctx.lineWidth = (esHover ? 3.5 : 2.5) * escala;
+
       ctx.beginPath(); ctx.moveTo(item.tx, item.ty); ctx.lineTo(item.px, item.py); ctx.stroke();
 
       const ang = Math.atan2(item.py - item.ty, item.px - item.tx), tam = 12 * escala;
@@ -242,6 +272,12 @@
       ctx.lineTo(item.px - tam * Math.cos(ang - Math.PI / 6), item.py - tam * Math.sin(ang - Math.PI / 6));
       ctx.lineTo(item.px - tam * Math.cos(ang + Math.PI / 6), item.py - tam * Math.sin(ang + Math.PI / 6));
       ctx.closePath(); ctx.fill();
+
+      if (esHover) {
+        const gx = (hoverPieza === 'punta' || piezaArrastrada === 'punta') ? item.px : item.tx;
+        const gy = (hoverPieza === 'punta' || piezaArrastrada === 'punta') ? item.py : item.ty;
+        ctx.beginPath(); ctx.arc(gx, gy, 10 * escala, 0, Math.PI * 2); ctx.stroke();
+      }
 
       ctx.font = `bold ${Math.round(tamFuente)}px Arial`;
       const esIzq = item.tx < item.px;
@@ -256,10 +292,14 @@
     return { x: (e.clientX - rect.left) * (canvas.width / rect.width), y: (e.clientY - rect.top) * (canvas.height / rect.height) };
   }
 
-  canvas.addEventListener('mousedown', e => {
-    if (e.button !== 0 || !imagenBase) return;
+  visor.addEventListener('mousedown', e => {
+    if (!imagenBase) return;
+    if (e.altKey || e.button === 1) {
+      e.preventDefault(); paneando = true; inicioPan = { x: e.clientX - panX, y: e.clientY - panY }; visor.style.cursor = 'grabbing'; return;
+    }
+    if (e.button !== 0) return;
     const { x, y } = obtenerCoords(e);
-    const radio = 35 * Math.max(1, canvas.width / 1000);
+    const radio = 30 * Math.max(1, canvas.width / 1000);
     for (let i = etiquetas.length - 1; i >= 0; i--) {
       if (Math.hypot(x - etiquetas[i].px, y - etiquetas[i].py) < radio) { arrastrandoIdx = i; piezaArrastrada = 'punta'; return; }
       if (Math.hypot(x - etiquetas[i].tx, y - etiquetas[i].ty) < radio) { arrastrandoIdx = i; piezaArrastrada = 'texto'; return; }
@@ -272,38 +312,46 @@
   });
 
   function borrarEnPosicion({ x, y }) {
-    const radio = 35 * Math.max(1, canvas.width / 1000);
+    const radio = 30 * Math.max(1, canvas.width / 1000);
     for (let i = etiquetas.length - 1; i >= 0; i--) {
       if (Math.hypot(x - etiquetas[i].px, y - etiquetas[i].py) < radio || Math.hypot(x - etiquetas[i].tx, y - etiquetas[i].ty) < radio) {
-        etiquetas.splice(i, 1); redibujar(); actualizarEstado(); return;
+        etiquetas.splice(i, 1); hoverIdx = -1; redibujar(); actualizarEstado(); return;
       }
     }
   }
-
-  canvas.addEventListener('mousemove', e => {
+  window.addEventListener('mousemove', e => {
+    if (paneando) { panX = e.clientX - inicioPan.x; panY = e.clientY - inicioPan.y; aplicarTransformacion(); return; }
     if (!imagenBase) return;
     mouseActual = obtenerCoords(e);
     const { x, y } = mouseActual;
+    const radio = 30 * Math.max(1, canvas.width / 1000);
 
     if (arrastrandoIdx !== -1) {
       if (piezaArrastrada === 'punta') { etiquetas[arrastrandoIdx].px = x; etiquetas[arrastrandoIdx].py = y; }
       else if (piezaArrastrada === 'texto') { etiquetas[arrastrandoIdx].tx = x; etiquetas[arrastrandoIdx].ty = y; }
       redibujar();
+    } else {
+      let nuevoHover = -1, nuevaPieza = null;
+      for (let i = etiquetas.length - 1; i >= 0; i--) {
+        if (Math.hypot(x - etiquetas[i].px, y - etiquetas[i].py) < radio) { nuevoHover = i; nuevaPieza = 'punta'; break; }
+        if (Math.hypot(x - etiquetas[i].tx, y - etiquetas[i].ty) < radio) { nuevoHover = i; nuevaPieza = 'texto'; break; }
+      }
+      if (nuevoHover !== hoverIdx || nuevaPieza !== hoverPieza) { hoverIdx = nuevoHover; hoverPieza = nuevaPieza; redibujar(); }
     }
-    if (document.getElementById('chkLupa').checked) {
+
+    if (document.getElementById('chkLupa').checked && x >= 0 && x <= canvas.width && y >= 0 && y <= canvas.height) {
       lupa.style.display = 'block';
       ctxLupa.clearRect(0, 0, 160, 160);
-      ctxLupa.drawImage(canvas, x - 40, y - 40, 80, 80, 0, 0, 160, 160);
+      ctxLupa.drawImage(canvas, x - 35, y - 35, 70, 70, 0, 0, 160, 160);
       ctxLupa.strokeStyle = 'rgba(255,0,0,0.6)'; ctxLupa.beginPath();
       ctxLupa.moveTo(80, 0); ctxLupa.lineTo(80, 160); ctxLupa.moveTo(0, 80); ctxLupa.lineTo(160, 80); ctxLupa.stroke();
     } else lupa.style.display = 'none';
   });
 
-  canvas.addEventListener('mouseleave', () => { lupa.style.display = 'none'; mouseActual = { x: -999, y: -999 }; });
-  window.addEventListener('mouseup', () => { arrastrandoIdx = -1; piezaArrastrada = null; });
+  window.addEventListener('mouseup', () => { arrastrandoIdx = -1; piezaArrastrada = null; paneando = false; visor.style.cursor = 'default'; });
 
   canvas.addEventListener('click', e => {
-    if (!imagenBase || arrastrandoIdx !== -1) return;
+    if (!imagenBase || arrastrandoIdx !== -1 || e.altKey) return;
     const { x, y } = obtenerCoords(e);
 
     if (modoAutoAltura === 1) { puntoCima = { x, y }; modoAutoAltura = 2; actualizarEstado(); return; }
@@ -312,14 +360,15 @@
       const hMin = Math.min(...equipos.map(eq => eq.altura));
       const rangoH = (hMax - hMin) || 1;
       const escala = Math.max(1, canvas.width / 1000);
-      const sepMinima = 30 * escala;
+      const sepMinima = 32 * escala;
       let ultimoY_IZQ = -999, ultimoY_DER = -999;
 
-      etiquetas = equipos.map((eq, idx) => {
+      etiquetas = equipos.map(eq => {
         const ratio = Math.min(1, Math.max(0, (hMax - eq.altura) / rangoH));
         const py = puntoCima.y + ratio * (y - puntoCima.y);
-        const px = puntoCima.x + ratio * (x - puntoCima.x);
-        const lado = (idx % 2 === 0) ? 'DER' : 'IZQ';
+        const lado = eq.lado;
+        const bordeTorre = (lado === 'IZQ' ? -45 : 45) * escala;
+        const px = puntoCima.x + ratio * (x - puntoCima.x) + bordeTorre;
         let ty = py;
 
         if (lado === 'DER') {
@@ -330,7 +379,7 @@
           ultimoY_IZQ = ty;
         }
 
-        const distanciaFueraTorre = 230 * escala;
+        const distanciaFueraTorre = 210 * escala;
         return { px, py, tx: px + (lado === 'IZQ' ? -distanciaFueraTorre : distanciaFueraTorre), ty, etiqueta: eq.etiqueta };
       });
       modoAutoAltura = 0; redibujar(); actualizarEstado(); return;
@@ -353,29 +402,21 @@
 
   function descargarImagen() {
     if (!imagenBase) return;
+    redibujar(true);
     const nombreLimpio = (inputNombreTorre.value.trim() || 'TORRE_ATP').replace(/[^a-zA-Z0-9_\-]/g, '_');
     const a = document.createElement('a');
     a.download = `${nombreLimpio}.jpg`;
     a.href = canvas.toDataURL('image/jpeg', 0.95);
     a.click();
+    redibujar(false);
   }
 
   window.addEventListener('keydown', e => {
     if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
-
-    if (e.ctrlKey && e.key.toLowerCase() === 'z') {
-      e.preventDefault();
-      etiquetas.pop(); ladoManual = null; redibujar(); actualizarEstado();
-    } else if (e.ctrlKey && e.key.toLowerCase() === 's') {
-      e.preventDefault();
-      descargarImagen();
-    } else if (e.code === 'Space') {
-      e.preventDefault();
-      invertirLado();
-    } else if (e.key === 'Delete' || e.key === 'Backspace') {
-      e.preventDefault();
-      borrarEnPosicion(mouseActual);
-    }
+    if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); etiquetas.pop(); ladoManual = null; redibujar(); actualizarEstado(); }
+    else if (e.ctrlKey && e.key.toLowerCase() === 's') { e.preventDefault(); descargarImagen(); }
+    else if (e.code === 'Space') { e.preventDefault(); invertirLado(); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); borrarEnPosicion(mouseActual); }
   });
 
   document.getElementById('btnAutoAltura').addEventListener('click', () => {
@@ -384,6 +425,7 @@
   });
   document.getElementById('rangoTam').addEventListener('input', e => { document.getElementById('lblTam').textContent = e.target.value; redibujar(); });
   document.getElementById('btnLado').addEventListener('click', invertirLado);
+  document.getElementById('btnResetZoom').addEventListener('click', resetearVista);
   document.getElementById('btnDeshacer').addEventListener('click', () => { etiquetas.pop(); ladoManual = null; redibujar(); actualizarEstado(); });
   document.getElementById('btnReiniciar').addEventListener('click', () => { etiquetas = []; ladoManual = null; modoAutoAltura = 0; redibujar(); actualizarEstado(); });
   document.getElementById('btnGuardar').addEventListener('click', descargarImagen);
