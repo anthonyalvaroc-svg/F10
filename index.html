@@ -2,84 +2,128 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>F10 - Etiquetador de Torres ATP</title>
+  <title>F10 Pro - Etiquetador de Torres ATP</title>
   <script src="https://cloudflare.com"></script>
   <script src="https://cloudflare.com"></script>
   <style>
-    body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #333; }
-    .panel { background: #fff; padding: 15px 20px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); max-width: 1100px; margin: 0 auto 15px auto; }
-    h2 { margin-top: 0; color: #b71c1c; }
-    .controles { display: flex; flex-wrap: wrap; gap: 15px; align-items: center; margin-bottom: 10px; }
-    .grupo-input { display: flex; flex-direction: column; font-size: 13px; font-weight: bold; }
-    input[type="file"] { margin-top: 5px; }
-    button { padding: 9px 14px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 13px; }
-    .btn-lado { background: #1976d2; color: white; }
-    .btn-deshacer { background: #f57c00; color: white; }
-    .btn-reiniciar { background: #757575; color: white; }
-    .btn-guardar { background: #2e7d32; color: white; }
-    .barra-estado { background: #212121; color: #fff; padding: 10px 15px; border-radius: 5px; font-size: 15px; font-weight: bold; }
-    .contenedor-canvas { text-align: center; overflow: auto; max-width: 1100px; margin: 0 auto; background: #ddd; border-radius: 8px; padding: 10px; }
-    canvas { max-width: 100%; height: auto; cursor: crosshair; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+    body { font-family: Arial, sans-serif; background: #eef1f5; margin: 0; padding: 15px; color: #222; }
+    .panel { background: #fff; padding: 15px 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); max-width: 1200px; margin: 0 auto 12px auto; }
+    h2 { margin: 0 0 10px 0; color: #b71c1c; font-size: 20px; }
+    .fila-controles { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 10px; }
+    .caja { display: flex; flex-direction: column; font-size: 12px; font-weight: bold; }
+    input[type="file"], input[type="range"] { margin-top: 4px; }
+    button { padding: 8px 12px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 12px; transition: 0.2s; }
+    button:hover { opacity: 0.88; }
+    .btn-azul { background: #1565c0; color: #fff; }
+    .btn-morado { background: #6a1b9a; color: #fff; }
+    .btn-naranja { background: #ef6c00; color: #fff; }
+    .btn-gris { background: #616161; color: #fff; }
+    .btn-verde { background: #2e7d32; color: #fff; }
+    .barra-estado { background: #1e1e1e; color: #00e676; padding: 9px 14px; border-radius: 5px; font-size: 14px; font-weight: bold; }
+    .modal-pegar { display: none; margin-top: 10px; background: #f9f9f9; padding: 10px; border: 1px solid #ccc; border-radius: 6px; }
+    textarea { width: 100%; height: 90px; font-family: monospace; font-size: 12px; margin-bottom: 6px; }
+    .contenedor-canvas { position: relative; text-align: center; overflow: auto; max-width: 1200px; margin: 0 auto; background: #cfd8dc; border-radius: 8px; padding: 10px; }
+    canvas#lienzo { max-width: 100%; height: auto; cursor: crosshair; box-shadow: 0 3px 10px rgba(0,0,0,0.3); background: #fff; }
+    canvas#lupa { position: fixed; top: 20px; right: 20px; width: 160px; height: 160px; border: 3px solid #b71c1c; border-radius: 50%; box-shadow: 0 4px 12px rgba(0,0,0,0.4); pointer-events: none; display: none; z-index: 999; background: #fff; }
   </style>
 </head>
 <body>
 <div class="panel">
-  <h2>F10 - Etiquetador Automático de Equipos en Torre (ATP)</h2>
-  <div class="controles">
-    <div class="grupo-input">
-      <label>1. Subir Foto de Torre (JPG/PNG):</label>
+  <h2>F10 Pro - Etiquetador Automático de Torres (ATP)</h2>
+  <div class="fila-controles">
+    <div class="caja">
+      <label>1. Foto Torre (o pega con Ctrl+V):</label>
       <input type="file" id="inputFoto" accept="image/*">
     </div>
-    <div class="grupo-input">
-      <label>2. Subir Lista (PDF F08, Excel o CSV):</label>
+    <div class="caja">
+      <label>2. Archivo (PDF F08, Excel, CSV):</label>
       <input type="file" id="inputDatos" accept=".pdf,.xlsx,.xls,.csv">
     </div>
-    <button class="btn-lado" id="btnLado">Invertir Lado (Clic Der.)</button>
-    <button class="btn-deshacer" id="btnDeshacer">Deshacer Último</button>
-    <button class="btn-reiniciar" id="btnReiniciar">Reiniciar Todo</button>
-    <button class="btn-guardar" id="btnGuardar">Descargar Foto Etiquetada</button>
+    <button class="btn-azul" id="btnTogglePegar">Pegar Tabla Web ATP</button>
+    <button class="btn-morado" id="btnAutoAltura">Auto-Colocar por Altura (Zoom)</button>
+    <div class="caja">
+      <label>Tamaño Texto: <span id="lblTam">18</span>px</label>
+      <input type="range" id="rangoTam" min="10" max="45" value="18">
+    </div>
   </div>
-  <div class="barra-estado" id="estado">Sube la foto de la torre y el archivo de equipos (PDF, Excel o CSV) para comenzar.</div>
+  <div class="fila-controles">
+    <button class="btn-azul" id="btnLado">Invertir Lado (Clic Der.)</button>
+    <button class="btn-naranja" id="btnDeshacer">Deshacer</button>
+    <button class="btn-gris" id="btnReiniciar">Reiniciar</button>
+    <button class="btn-verde" id="btnGuardar">Descargar Foto Final</button>
+    <label style="font-size:12px; font-weight:bold;"><input type="checkbox" id="chkLupa" checked> Activar Lupa</label>
+  </div>
+
+  <div class="modal-pegar" id="panelPegar">
+    <textarea id="txtTablaATP" placeholder="Copia las filas de la tabla '1.- LEYENDA DE EQUIPOS EN TORRE' en la web de ATP y pégalas aquí (Ctrl+V)..."></textarea>
+    <button class="btn-verde" id="btnProcesarTexto">Cargar Equipos Pegados</button>
+  </div>
+
+  <div class="barra-estado" id="estado">Sube o pega (Ctrl+V) la foto de la torre y carga tu lista de equipos.</div>
 </div>
 
 <div class="contenedor-canvas">
   <canvas id="lienzo"></canvas>
 </div>
+<canvas id="lupa" width="160" height="160"></canvas>
 <script>
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cloudflare.com';
   const canvas = document.getElementById('lienzo');
   const ctx = canvas.getContext('2d');
+  const lupa = document.getElementById('lupa');
+  const ctxLupa = lupa.getContext('2d');
   const estado = document.getElementById('estado');
 
-  let imagenBase = null, equipos = [], historial = [], ladoManual = null;
+  let imagenBase = null, equipos = [], etiquetas = [], ladoManual = null;
+  let modoAutoAltura = 0, puntoCima = null, arrastrandoIdx = -1, piezaArrastrada = null;
 
-  document.getElementById('inputFoto').addEventListener('change', (e) => {
-    const archivo = e.target.files[0];
-    if (!archivo) return;
-    const lector = new FileReader();
-    lector.onload = (ev) => {
-      const img = new Image();
-      img.onload = () => {
-        imagenBase = img; canvas.width = img.width; canvas.height = img.height;
-        historial = []; redibujar(); actualizarEstado();
-      };
-      img.src = ev.target.result;
+  function cargarImagenDesdeBlob(blob) {
+    const img = new Image();
+    img.onload = function() {
+      imagenBase = img; canvas.width = img.width; canvas.height = img.height;
+      etiquetas = []; redibujar(); actualizarEstado();
     };
-    lector.readAsDataURL(archivo);
+    img.src = URL.createObjectURL(blob);
+  }
+  document.getElementById('inputFoto').addEventListener('change', e => e.target.files[0] && cargarImagenDesdeBlob(e.target.files[0]));
+  window.addEventListener('paste', e => {
+    for (let item of e.clipboardData.items) {
+      if (item.type.indexOf('image') !== -1) { cargarImagenDesdeBlob(item.getAsFile()); break; }
+    }
   });
 
-  document.getElementById('inputDatos').addEventListener('change', async (e) => {
-    const archivo = e.target.files[0];
-    if (!archivo) return;
+  document.getElementById('inputDatos').addEventListener('change', async function(e) {
+    const f = e.target.files[0]; if (!f) return;
+    estado.textContent = "Procesando archivo...";
     try {
-      equipos = archivo.name.toLowerCase().endsWith('.pdf') ? await leerPDF(archivo) : await leerExcelCSV(archivo);
-      equipos.sort((a, b) => b.altura - a.altura);
-      historial = []; ladoManual = null; redibujar(); actualizarEstado();
-    } catch (err) { alert("Error leyendo el archivo: " + err.message); }
+      equipos = f.name.toLowerCase().endsWith('.pdf') ? await leerPDF(f) : await leerExcelCSV(f);
+      inicializarEquipos();
+    } catch (err) { estado.textContent = "Error: " + err.message; }
   });
+
+  document.getElementById('btnTogglePegar').addEventListener('click', () => {
+    const p = document.getElementById('panelPegar');
+    p.style.display = p.style.display === 'block' ? 'none' : 'block';
+  });
+  document.getElementById('btnProcesarTexto').addEventListener('click', () => {
+    const texto = document.getElementById('txtTablaATP').value;
+    const regex = /(\d+)\s+(EXISTENTE|NUEVA)\s+\S+\s+(RF|RRU|MW|TMA|GPS)\s+([\d.]+)\s+([\d.]+)/gi;
+    const lista = []; let m;
+    while ((m = regex.exec(texto)) !== null) {
+      lista.push({ etiqueta: `${m[3].toUpperCase()} ${m[1]}`, altura: parseFloat(m[4]), lado: parseFloat(m[5]) >= 180 ? 'IZQ' : 'DER' });
+    }
+    equipos = lista;
+    document.getElementById('panelPegar').style.display = 'none';
+    inicializarEquipos();
+  });
+
+  function inicializarEquipos() {
+    if (!equipos.length) { estado.textContent = "No se hallaron equipos EXISTENTE o NUEVA."; return; }
+    equipos.sort((a, b) => b.altura - a.altura);
+    etiquetas = []; ladoManual = null; modoAutoAltura = 0; redibujar(); actualizarEstado();
+  }
 
   async function leerPDF(archivo) {
-    const pdf = await pdfjsLib.getDocument({ data: await archivo.arrayBuffer() }).promise;
+    const pdf = await pdfjsLib.getDocument({ data: await archivo.arrayBuffer(), disableWorker: true }).promise;
     const lista = [], regex = /(\d+)\s+(EXISTENTE|NUEVA)\s+\S+\s+(RF|RRU|MW|TMA|GPS)\s+([\d.]+)\s+([\d.]+)/g;
     for (let i = 1; i <= pdf.numPages; i++) {
       const contenido = await (await pdf.getPage(i)).getTextContent();
@@ -95,20 +139,19 @@
   function leerExcelCSV(archivo) {
     return new Promise((resolve) => {
       const lector = new FileReader();
-      lector.onload = (e) => {
+      lector.onload = e => {
         const wb = XLSX.read(e.target.result, { type: 'array' });
         const filas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
         const lista = [];
         filas.forEach(fila => {
-          const norm = {};
-          for (let k in fila) norm[k.trim().toUpperCase()] = fila[k];
+          const norm = {}; for (let k in fila) norm[k.trim().toUpperCase()] = fila[k];
           const status = String(norm['STATUS'] || 'EXISTENTE').trim().toUpperCase();
           if (status !== 'EXISTENTE' && status !== 'NUEVA') return;
           const etiqueta = String(norm['ETIQUETA'] || '').trim() || `${norm['TIPO EQUIPO'] || norm['TIPO'] || ''} ${norm['ITEM'] || ''}`.trim();
           if (!etiqueta) return;
-          const azimuth = parseFloat(norm['AZIMUTH (°)'] || norm['AZIMUTH'] || 0);
-          const ladoCol = String(norm['LADO'] || '').trim().toUpperCase();
-          lista.push({ etiqueta, altura: parseFloat(norm['ALTURA'] || 0), lado: (ladoCol === 'IZQ' || ladoCol === 'DER') ? ladoCol : (azimuth >= 180 ? 'IZQ' : 'DER') });
+          const az = parseFloat(norm['AZIMUTH (°)'] || norm['AZIMUTH'] || 0);
+          const lc = String(norm['LADO'] || '').trim().toUpperCase();
+          lista.push({ etiqueta, altura: parseFloat(norm['ALTURA'] || 0), lado: (lc === 'IZQ' || lc === 'DER') ? lc : (az >= 180 ? 'IZQ' : 'DER') });
         });
         resolve(lista);
       };
@@ -116,64 +159,131 @@
     });
   }
   function actualizarEstado() {
-    if (!imagenBase && !equipos.length) estado.textContent = "Sube la foto de la torre y el archivo de equipos para comenzar.";
-    else if (!imagenBase) estado.textContent = `Lista cargada (${equipos.length} equipos). Ahora sube la foto.`;
-    else if (!equipos.length) estado.textContent = "Foto cargada. Ahora sube el archivo PDF, Excel o CSV.";
-    else if (historial.length < equipos.length) {
-      const actual = equipos[historial.length], lado = ladoManual || actual.lado;
-      estado.textContent = `[${historial.length + 1}/${equipos.length}] Clic en: ${actual.etiqueta} (Hacia: ${lado === 'IZQ' ? 'Izquierda' : 'Derecha'})`;
-    } else estado.textContent = "¡Listo! Haz clic en 'Descargar Foto Etiquetada'.";
-  }
-
-  function dibujarFlecha(px, py, textoLimpio, lado, idx) {
-    const escala = Math.max(1, canvas.width / 1000);
-    const largoX = (110 + (idx % 3) * 30) * escala;
-    const inicioX = px + (lado === 'IZQ' ? -largoX : largoX);
-    const inicioY = py + (-20 + (idx % 4) * 12) * escala;
-
-    ctx.strokeStyle = '#ff0000'; ctx.fillStyle = '#ff0000'; ctx.lineWidth = 2.5 * escala;
-    ctx.beginPath(); ctx.moveTo(inicioX, inicioY); ctx.lineTo(px, py); ctx.stroke();
-
-    const angulo = Math.atan2(py - inicioY, px - inicioX), tam = 12 * escala;
-    ctx.beginPath(); ctx.moveTo(px, py);
-    ctx.lineTo(px - tam * Math.cos(angulo - Math.PI / 6), py - tam * Math.sin(angulo - Math.PI / 6));
-    ctx.lineTo(px - tam * Math.cos(angulo + Math.PI / 6), py - tam * Math.sin(angulo + Math.PI / 6));
-    ctx.closePath(); ctx.fill();
-
-    // Dibuja SOLO el nombre limpio (ej. "RF 57") sin "IZQ" ni "DER"
-    ctx.font = `bold ${Math.round(18 * escala)}px Arial`;
-    ctx.textAlign = lado === 'IZQ' ? 'right' : 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(textoLimpio, inicioX + (lado === 'IZQ' ? -6 : 6) * escala, inicioY);
+    if (modoAutoAltura === 1) estado.textContent = "AUTO-ZOOM (1/2): Haz clic sobre el EQUIPO MÁS ALTO visible en la foto.";
+    else if (modoAutoAltura === 2) estado.textContent = "AUTO-ZOOM (2/2): Ahora haz clic sobre el EQUIPO MÁS BAJO visible en la foto.";
+    else if (!imagenBase && !equipos.length) estado.textContent = "Sube o pega (Ctrl+V) la foto de la torre y carga tu lista de equipos.";
+    else if (!imagenBase) estado.textContent = `Lista lista (${equipos.length} equipos). Sube o pega la foto.`;
+    else if (!equipos.length) estado.textContent = "Foto cargada. Sube PDF/Excel o usa 'Pegar Tabla Web ATP'.";
+    else if (etiquetas.length < equipos.length) {
+      const act = equipos[etiquetas.length], lado = ladoManual || act.lado;
+      estado.textContent = `[${etiquetas.length + 1}/${equipos.length}] Clic en: ${act.etiqueta} (${lado === 'IZQ' ? 'Izquierda' : 'Derecha'}) | Arrastra punta o texto | Doble clic borra.`;
+    } else estado.textContent = "¡Completado! Arrastra punta o texto para afinar (Doble clic borra) y descarga la foto.";
   }
 
   function redibujar() {
     if (!imagenBase) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(imagenBase, 0, 0);
-    historial.forEach((item, idx) => dibujarFlecha(item.x, item.y, item.etiqueta, item.lado, idx));
+    const escala = Math.max(1, canvas.width / 1000);
+    const tamFuente = parseInt(document.getElementById('rangoTam').value) * escala;
+
+    etiquetas.forEach(item => {
+      ctx.strokeStyle = '#ff0000'; ctx.fillStyle = '#ff0000'; ctx.lineWidth = 2.5 * escala;
+      ctx.beginPath(); ctx.moveTo(item.tx, item.ty); ctx.lineTo(item.px, item.py); ctx.stroke();
+
+      const ang = Math.atan2(item.py - item.ty, item.px - item.tx), tam = 12 * escala;
+      ctx.beginPath(); ctx.moveTo(item.px, item.py);
+      ctx.lineTo(item.px - tam * Math.cos(ang - Math.PI / 6), item.py - tam * Math.sin(ang - Math.PI / 6));
+      ctx.lineTo(item.px - tam * Math.cos(ang + Math.PI / 6), item.py - tam * Math.sin(ang + Math.PI / 6));
+      ctx.closePath(); ctx.fill();
+
+      ctx.font = `bold ${Math.round(tamFuente)}px Arial`;
+      const esIzq = item.tx < item.px;
+      ctx.textAlign = esIzq ? 'right' : 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(item.etiqueta, item.tx + (esIzq ? -6 : 6) * escala, item.ty);
+    });
   }
 
-  canvas.addEventListener('click', (e) => {
-    if (!imagenBase || historial.length >= equipos.length) return;
+  function obtenerCoords(e) {
     const rect = canvas.getBoundingClientRect();
-    const x = (e.clientX - rect.left) * (canvas.width / rect.width);
-    const y = (e.clientY - rect.top) * (canvas.height / rect.height);
-    const actual = equipos[historial.length];
-    historial.push({ x, y, etiqueta: actual.etiqueta, lado: ladoManual || actual.lado });
+    return { x: (e.clientX - rect.left) * (canvas.width / rect.width), y: (e.clientY - rect.top) * (canvas.height / rect.height) };
+  }
+
+  canvas.addEventListener('mousedown', e => {
+    if (e.button !== 0 || !imagenBase) return;
+    const { x, y } = obtenerCoords(e);
+    const radio = 35 * Math.max(1, canvas.width / 1000);
+    for (let i = etiquetas.length - 1; i >= 0; i--) {
+      if (Math.hypot(x - etiquetas[i].px, y - etiquetas[i].py) < radio) { arrastrandoIdx = i; piezaArrastrada = 'punta'; return; }
+      if (Math.hypot(x - etiquetas[i].tx, y - etiquetas[i].ty) < radio) { arrastrandoIdx = i; piezaArrastrada = 'texto'; return; }
+    }
+  });
+
+  canvas.addEventListener('dblclick', e => {
+    if (!imagenBase) return;
+    const { x, y } = obtenerCoords(e);
+    const radio = 35 * Math.max(1, canvas.width / 1000);
+    for (let i = etiquetas.length - 1; i >= 0; i--) {
+      if (Math.hypot(x - etiquetas[i].px, y - etiquetas[i].py) < radio || Math.hypot(x - etiquetas[i].tx, y - etiquetas[i].ty) < radio) {
+        etiquetas.splice(i, 1); redibujar(); actualizarEstado(); return;
+      }
+    }
+  });
+
+  canvas.addEventListener('mousemove', e => {
+    if (!imagenBase) return;
+    const { x, y } = obtenerCoords(e);
+    if (arrastrandoIdx !== -1) {
+      if (piezaArrastrada === 'punta') { etiquetas[arrastrandoIdx].px = x; etiquetas[arrastrandoIdx].py = y; }
+      else if (piezaArrastrada === 'texto') { etiquetas[arrastrandoIdx].tx = x; etiquetas[arrastrandoIdx].ty = y; }
+      redibujar();
+    }
+    if (document.getElementById('chkLupa').checked) {
+      lupa.style.display = 'block';
+      ctxLupa.clearRect(0, 0, 160, 160);
+      ctxLupa.drawImage(canvas, x - 40, y - 40, 80, 80, 0, 0, 160, 160);
+      ctxLupa.strokeStyle = 'rgba(255,0,0,0.6)'; ctxLupa.beginPath();
+      ctxLupa.moveTo(80, 0); ctxLupa.lineTo(80, 160); ctxLupa.moveTo(0, 80); ctxLupa.lineTo(160, 80); ctxLupa.stroke();
+    } else lupa.style.display = 'none';
+  });
+
+  canvas.addEventListener('mouseleave', () => lupa.style.display = 'none');
+  window.addEventListener('mouseup', () => { arrastrandoIdx = -1; piezaArrastrada = null; });
+
+  canvas.addEventListener('click', e => {
+    if (!imagenBase || arrastrandoIdx !== -1) return;
+    const { x, y } = obtenerCoords(e);
+
+    if (modoAutoAltura === 1) { puntoCima = { x, y }; modoAutoAltura = 2; actualizarEstado(); return; }
+    if (modoAutoAltura === 2) {
+      const hMax = Math.max(...equipos.map(eq => eq.altura));
+      const hMin = Math.min(...equipos.map(eq => eq.altura));
+      const rangoH = (hMax - hMin) || 1;
+      const escala = Math.max(1, canvas.width / 1000);
+      etiquetas = equipos.map((eq, idx) => {
+        const ratio = Math.min(1, Math.max(0, (hMax - eq.altura) / rangoH));
+        const py = puntoCima.y + ratio * (y - puntoCima.y);
+        const px = puntoCima.x + ratio * (x - puntoCima.x);
+        const largoX = (120 + (idx % 3) * 35) * escala;
+        return { px, py, tx: px + (eq.lado === 'IZQ' ? -largoX : largoX), ty: py, etiqueta: eq.etiqueta };
+      });
+      modoAutoAltura = 0; redibujar(); actualizarEstado(); return;
+    }
+
+    if (etiquetas.length >= equipos.length) return;
+    const act = equipos[etiquetas.length], lado = ladoManual || act.lado;
+    const escala = Math.max(1, canvas.width / 1000);
+    const largoX = (110 + (etiquetas.length % 3) * 30) * escala;
+    etiquetas.push({ px: x, py: y, tx: x + (lado === 'IZQ' ? -largoX : largoX), ty: y + (-20 + (etiquetas.length % 4) * 12) * escala, etiqueta: act.etiqueta });
     ladoManual = null; redibujar(); actualizarEstado();
   });
 
-  canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); invertirLado(); });
+  canvas.addEventListener('contextmenu', e => { e.preventDefault(); invertirLado(); });
   function invertirLado() {
-    if (historial.length >= equipos.length) return;
-    ladoManual = (ladoManual || equipos[historial.length].lado) === 'DER' ? 'IZQ' : 'DER';
+    if (etiquetas.length >= equipos.length) return;
+    ladoManual = (ladoManual || equipos[etiquetas.length].lado) === 'DER' ? 'IZQ' : 'DER';
     actualizarEstado();
   }
 
+  document.getElementById('btnAutoAltura').addEventListener('click', () => {
+    if (!imagenBase || !equipos.length) return alert("Primero sube la foto y la lista de equipos.");
+    modoAutoAltura = 1; actualizarEstado();
+  });
+  document.getElementById('rangoTam').addEventListener('input', e => { document.getElementById('lblTam').textContent = e.target.value; redibujar(); });
   document.getElementById('btnLado').addEventListener('click', invertirLado);
-  document.getElementById('btnDeshacer').addEventListener('click', () => { historial.pop(); ladoManual = null; redibujar(); actualizarEstado(); });
-  document.getElementById('btnReiniciar').addEventListener('click', () => { historial = []; ladoManual = null; redibujar(); actualizarEstado(); });
+  document.getElementById('btnDeshacer').addEventListener('click', () => { etiquetas.pop(); ladoManual = null; redibujar(); actualizarEstado(); });
+  document.getElementById('btnReiniciar').addEventListener('click', () => { etiquetas = []; ladoManual = null; modoAutoAltura = 0; redibujar(); actualizarEstado(); });
   document.getElementById('btnGuardar').addEventListener('click', () => {
     if (!imagenBase) return;
     const a = document.createElement('a'); a.download = 'torre_etiquetada.jpg'; a.href = canvas.toDataURL('image/jpeg', 0.95); a.click();
