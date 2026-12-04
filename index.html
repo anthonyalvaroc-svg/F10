@@ -4,12 +4,23 @@
   <meta charset="UTF-8">
   <title>F10 Pro - Etiquetador de Torres ATP</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #eef1f5; margin: 0; padding: 12px; color: #222; }
-    .panel { background: #fff; padding: 12px 18px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); max-width: 1380px; margin: 0 auto 10px auto; }
-    h2 { margin: 0 0 8px 0; color: #b71c1c; font-size: 19px; }
+    :root {
+      --bg-body: #eef1f5; --bg-panel: #ffffff; --text-main: #222222;
+      --text-muted: #555555; --border-color: #cccccc; --bg-visor: #cfd8dc;
+      --bg-item: #ffffff; --bg-item-hover: #e3f2fd; --bg-input: #ffffff;
+    }
+    body.oscuro {
+      --bg-body: #121212; --bg-panel: #1e1e1e; --text-main: #e0e0e0;
+      --text-muted: #aaaaaa; --border-color: #444444; --bg-visor: #2a2a2a;
+      --bg-item: #252526; --bg-item-hover: #333842; --bg-input: #2d2d2d;
+    }
+    body { font-family: Arial, sans-serif; background: var(--bg-body); margin: 0; padding: 12px; color: var(--text-main); transition: background 0.2s, color 0.2s; }
+    .panel { background: var(--bg-panel); padding: 12px 18px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); max-width: 1380px; margin: 0 auto 10px auto; }
+    .encabezado-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    h2 { margin: 0; color: #d32f2f; font-size: 19px; }
     .fila-controles { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 8px; }
     .caja { display: flex; flex-direction: column; font-size: 11px; font-weight: bold; }
-    input[type="file"], input[type="range"], input[type="text"] { margin-top: 3px; padding: 4px; border: 1px solid #bbb; border-radius: 4px; }
+    input[type="file"], input[type="range"], input[type="text"] { margin-top: 3px; padding: 4px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-input); color: var(--text-main); }
     button { padding: 7px 10px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 12px; transition: 0.2s; }
     button:hover { opacity: 0.88; }
     .btn-azul { background: #1565c0; color: #fff; }
@@ -18,26 +29,32 @@
     .btn-naranja { background: #ef6c00; color: #fff; }
     .btn-gris { background: #616161; color: #fff; }
     .btn-verde { background: #2e7d32; color: #fff; }
-    .barra-estado { background: #1e1e1e; color: #00e676; padding: 8px 12px; border-radius: 5px; font-size: 13px; font-weight: bold; }
-    .atajos { font-size: 11px; color: #555; margin-top: 5px; }
-    .modal-pegar { display: none; margin-top: 8px; background: #f9f9f9; padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
-    textarea { width: 100%; height: 80px; font-family: monospace; font-size: 12px; margin-bottom: 5px; }
+    .btn-tema { background: #37474f; color: #fff; border: 1px solid #546e7a; }
+    .barra-estado { background: #111111; color: #00e676; padding: 8px 12px; border-radius: 5px; font-size: 13px; font-weight: bold; border: 1px solid #333; }
+    .atajos { font-size: 11px; color: var(--text-muted); margin-top: 5px; }
+    .modal-pegar { display: none; margin-top: 8px; background: var(--bg-body); padding: 8px; border: 1px solid var(--border-color); border-radius: 6px; }
+    textarea { width: 100%; height: 80px; font-family: monospace; font-size: 12px; margin-bottom: 5px; background: var(--bg-input); color: var(--text-main); border: 1px solid var(--border-color); }
     .area-trabajo { display: flex; gap: 12px; max-width: 1380px; margin: 0 auto; height: 73vh; }
-    .panel-lista { width: 250px; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); display: flex; flex-direction: column; overflow: hidden; }
+    .panel-lista { width: 260px; background: var(--bg-panel); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); display: flex; flex-direction: column; overflow: hidden; }
     .panel-lista h3 { margin: 0; padding: 10px; background: #263238; color: #fff; font-size: 13px; }
     .lista-items { flex: 1; overflow-y: auto; padding: 6px; }
-    .item-eq { padding: 7px 9px; margin-bottom: 4px; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer; border: 1px solid #ddd; display: flex; justify-content: space-between; }
-    .item-eq:hover { background: #e3f2fd; }
-    .item-eq.activo { background: #bbdefb; border-color: #1565c0; color: #0d47a1; }
-    .item-eq.hecho { background: #e8f5e9; border-color: #81c784; color: #2e7d32; }
-    .contenedor-canvas { flex: 1; position: relative; overflow: hidden; background: #cfd8dc; border-radius: 8px; border: 2px solid #b0bec5; display: block; }
-    canvas#lienzo { transform-origin: 0 0; cursor: crosshair; box-shadow: 0 3px 10px rgba(0,0,0,0.3); background: #fff; }
-    canvas#lupa { position: fixed; top: 20px; right: 20px; width: 160px; height: 160px; border: 3px solid #b71c1c; border-radius: 50%; box-shadow: 0 4px 12px rgba(0,0,0,0.4); pointer-events: none; display: none; z-index: 999; background: #fff; }
+    .grupo-op { background: #37474f; color: #fff; font-size: 11px; font-weight: bold; padding: 5px 8px; border-radius: 4px; margin: 6px 0 4px 0; text-transform: uppercase; letter-spacing: 0.5px; }
+    .item-eq { padding: 6px 9px; margin-bottom: 4px; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer; background: var(--bg-item); color: var(--text-main); border: 1px solid var(--border-color); display: flex; justify-content: space-between; }
+    .item-eq:hover { background: var(--bg-item-hover); }
+    .item-eq.activo { background: #1976d2; border-color: #1565c0; color: #ffffff; }
+    .item-eq.hecho { background: #1b5e20; border-color: #2e7d32; color: #ffffff; }
+    .contenedor-canvas { flex: 1; position: relative; overflow: hidden; background: var(--bg-visor); border-radius: 8px; border: 2px solid var(--border-color); display: block; }
+    canvas#lienzo { transform-origin: 0 0; cursor: crosshair; box-shadow: 0 3px 10px rgba(0,0,0,0.4); background: #fff; }
+    canvas#lupa { position: fixed; top: 20px; right: 20px; width: 160px; height: 160px; border: 3px solid #b71c1c; border-radius: 50%; box-shadow: 0 4px 12px rgba(0,0,0,0.5); pointer-events: none; display: none; z-index: 999; background: #fff; }
   </style>
 </head>
 <body>
 <div class="panel">
-  <h2>F10 Pro - Etiquetador Automático de Torres (ATP)</h2>
+  <div class="encabezado-top">
+    <h2>F10 Pro - Etiquetador Automático de Torres (ATP)</h2>
+    <button class="btn-tema" id="btnTema">🌙 Modo Oscuro</button>
+  </div>
+
   <div class="fila-controles">
     <div class="caja">
       <label>1. Foto Torre (o Ctrl+V):</label>
@@ -49,12 +66,13 @@
     </div>
     <div class="caja">
       <label>Nombre de la Torre:</label>
-      <input type="text" id="txtNombreTorre" placeholder="Ej. WIRACOCHA_TEMP" style="width: 150px; font-weight:bold;">
+      <input type="text" id="txtNombreTorre" placeholder="Ej. WIRACOCHA_TEMP" style="width: 155px; font-weight:bold;">
     </div>
     <button class="btn-azul" id="btnTogglePegar">Pegar Tabla ATP</button>
     <button class="btn-morado" id="btnAutoAltura">Auto-Ordenar (2 Clics)</button>
     <button class="btn-teal" id="btnAlinear">Alinear Columnas</button>
     <button class="btn-teal" id="btnRecortar">Recortar Foto</button>
+    <button class="btn-verde" id="btnConfirmarRecorte" style="display:none;">Aplicar Recorte (Enter)</button>
   </div>
 
   <div class="fila-controles">
@@ -62,7 +80,6 @@
     <button class="btn-naranja" id="btnDeshacer">Deshacer (Ctrl+Z)</button>
     <button class="btn-gris" id="btnResetZoom">Centrar (100%)</button>
     <button class="btn-gris" id="btnReiniciar">Limpiar</button>
-    <button class="btn-verde" id="btnCopiarImg">Copiar Imagen (Ctrl+C)</button>
     <button class="btn-verde" id="btnGuardar">Descargar JPG (Ctrl+S)</button>
     <div class="caja">
       <label>Texto: <span id="lblTam">18</span>px</label>
@@ -87,12 +104,12 @@
   </div>
 
   <div class="barra-estado" id="estado">Sube o pega (Ctrl+V) la foto de la torre y carga tu lista de equipos.</div>
-  <div class="atajos"><b>Atajos:</b> [Rueda Mouse] Zoom | [Arrastrar foto] Mover vista | [Clic Der. en etiqueta] Editar texto | [Doble Clic / Supr] Borrar | [Ctrl+C] Copiar foto | [Ctrl+S] Descargar</div>
+  <div class="atajos"><b>Atajos:</b> [Rueda Mouse] Zoom | [Arrastrar foto] Mover vista | [Clic Der. en etiqueta] Editar texto | [Doble Clic / Supr] Borrar | [Ctrl+S] Descargar JPG</div>
 </div>
 
 <div class="area-trabajo">
   <div class="panel-lista">
-    <h3>Equipos en Torre (<span id="conteoProgreso">0/0</span>)</h3>
+    <h3>Equipos por Operador (<span id="conteoProgreso">0/0</span>)</h3>
     <div class="lista-items" id="listaEquiposUI"></div>
   </div>
   <div class="contenedor-canvas" id="visor">
@@ -111,13 +128,23 @@
   const estado = document.getElementById('estado');
   const inputNombreTorre = document.getElementById('txtNombreTorre');
   const listaUI = document.getElementById('listaEquiposUI');
+  const btnTema = document.getElementById('btnTema');
+
+  // Control de Tema Oscuro / Claro
+  function aplicarTema(esOscuro) {
+    document.body.classList.toggle('oscuro', esOscuro);
+    btnTema.textContent = esOscuro ? '☀️ Modo Claro' : '🌙 Modo Oscuro';
+    localStorage.setItem('f10_tema_oscuro', esOscuro ? '1' : '0');
+  }
+  btnTema.addEventListener('click', () => aplicarTema(!document.body.classList.contains('oscuro')));
+  if (localStorage.getItem('f10_tema_oscuro') === '1') aplicarTema(true);
 
   let imagenBase = null, equiposCrudos = [], equipos = [], etiquetas = [], ladoManual = null;
   let indiceSeleccionado = 0, modoAutoAltura = 0, puntoCima = null;
   let arrastrandoIdx = -1, piezaArrastrada = null, hoverIdx = -1, hoverPieza = null;
   let mouseActual = { x: -999, y: -999 }, seMovioElMouse = false;
   let zoom = 1, panX = 0, panY = 0, paneando = false, inicioPan = { x: 0, y: 0 };
-  let modoRecorte = false, inicioRecorte = null, rectRecorte = null;
+  let modoRecorte = false, cajaRecorte = null, esquinaRecorteActiva = null;
 
   function guardarSesionLocal() {
     try {
@@ -168,23 +195,39 @@
     zoom = nuevoZoom;
     aplicarTransformacion();
   }, { passive: false });
+  const ORDEN_OPERADORES = ['ENTEL', 'CLARO', 'INTEGRATEL', 'BITEL', 'IPT'];
+
   function renderizarListaLateral() {
     listaUI.innerHTML = '';
     const puestos = new Set(etiquetas.map(et => et.etiqueta));
     document.getElementById('conteoProgreso').textContent = `${puestos.size}/${equipos.length}`;
 
-    equipos.forEach((eq, idx) => {
-      const div = document.createElement('div');
-      const yaPuesto = puestos.has(eq.etiqueta);
-      div.className = 'item-eq' + (idx === indiceSeleccionado ? ' activo' : '') + (yaPuesto ? ' hecho' : '');
-      div.innerHTML = `<span>${eq.etiqueta}</span><span>${yaPuesto ? '✓' : eq.altura + 'm'}</span>`;
-      div.onclick = () => {
-        indiceSeleccionado = idx;
-        ladoManual = null;
-        renderizarListaLateral();
-        actualizarEstado();
-      };
-      listaUI.appendChild(div);
+    const operadoresPresentes = [...new Set(equipos.map(e => e.operador || 'OTROS'))];
+    operadoresPresentes.sort((a, b) => {
+      const ia = ORDEN_OPERADORES.indexOf(a), ib = ORDEN_OPERADORES.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+
+    operadoresPresentes.forEach(op => {
+      const header = document.createElement('div');
+      header.className = 'grupo-op';
+      header.textContent = op;
+      listaUI.appendChild(header);
+
+      equipos.forEach((eq, idx) => {
+        if ((eq.operador || 'OTROS') !== op) return;
+        const div = document.createElement('div');
+        const yaPuesto = puestos.has(eq.etiqueta);
+        div.className = 'item-eq' + (idx === indiceSeleccionado ? ' activo' : '') + (yaPuesto ? ' hecho' : '');
+        div.innerHTML = `<span>${eq.etiqueta}</span><span>${yaPuesto ? '✓' : eq.altura + 'm'}</span>`;
+        div.onclick = () => {
+          indiceSeleccionado = idx;
+          ladoManual = null;
+          renderizarListaLateral();
+          actualizarEstado();
+        };
+        listaUI.appendChild(div);
+      });
     });
   }
 
@@ -229,10 +272,10 @@
   });
   document.getElementById('btnProcesarTexto').addEventListener('click', () => {
     const texto = document.getElementById('txtTablaATP').value;
-    const regex = /(\d+)\s+(EXISTENTE|NUEVA)\s+\S+\s+(RF|RRU|MW|TMA|GPS)\s+([\d.]+)\s+([\d.]+)/gi;
+    const regex = /(\d+)\s+(EXISTENTE|NUEVA)\s+([A-Z0-9_\-]+)\s+(RF|RRU|MW|TMA|GPS)\s+([\d.]+)\s+([\d.]+)/gi;
     const lista = []; let m;
     while ((m = regex.exec(texto)) !== null) {
-      lista.push({ item: m[1], tipo: m[3].toUpperCase(), altura: parseFloat(m[4]), lado: parseFloat(m[5]) >= 180 ? 'IZQ' : 'DER' });
+      lista.push({ item: m[1], operador: m[3].toUpperCase(), tipo: m[4].toUpperCase(), altura: parseFloat(m[5]), lado: parseFloat(m[6]) >= 180 ? 'IZQ' : 'DER' });
     }
     equiposCrudos = lista;
     document.getElementById('panelPegar').style.display = 'none';
@@ -245,19 +288,19 @@
     if (!equiposCrudos.length) { estado.textContent = "No se hallaron equipos EXISTENTE o NUEVA."; return; }
     const agrupar = document.getElementById('chkAgruparRRU').checked;
     if (!agrupar) {
-      equipos = equiposCrudos.map(eq => ({ etiqueta: `${eq.tipo} ${eq.item}`, altura: eq.altura, lado: eq.lado }));
+      equipos = equiposCrudos.map(eq => ({ etiqueta: `${eq.tipo} ${eq.item}`, operador: eq.operador, altura: eq.altura, lado: eq.lado }));
     } else {
       const noRRU = equiposCrudos.filter(e => e.tipo !== 'RRU');
       const rrus = equiposCrudos.filter(e => e.tipo === 'RRU').sort((a, b) => b.altura - a.altura);
       const gruposRRU = [];
       rrus.forEach(rru => {
-        const grupo = gruposRRU.find(g => Math.abs(g.altura - rru.altura) <= 0.35 && g.items.length < 3);
+        const grupo = gruposRRU.find(g => g.operador === rru.operador && Math.abs(g.altura - rru.altura) <= 0.35 && g.items.length < 3);
         if (grupo) grupo.items.push(rru.item);
-        else gruposRRU.push({ items: [rru.item], altura: rru.altura, lado: rru.lado });
+        else gruposRRU.push({ items: [rru.item], operador: rru.operador, altura: rru.altura, lado: rru.lado });
       });
       equipos = [
-        ...noRRU.map(o => ({ etiqueta: `${o.tipo} ${o.item}`, altura: o.altura, lado: o.lado })),
-        ...gruposRRU.map(g => ({ etiqueta: g.items.length > 1 ? `RRU ${g.items.join(', ')}` : `RRU ${g.items[0]}`, altura: g.altura, lado: g.lado }))
+        ...noRRU.map(o => ({ etiqueta: `${o.tipo} ${o.item}`, operador: o.operador, altura: o.altura, lado: o.lado })),
+        ...gruposRRU.map(g => ({ etiqueta: g.items.length > 1 ? `RRU ${g.items.join(', ')}` : `RRU ${g.items[0]}`, operador: g.operador, altura: g.altura, lado: g.lado }))
       ];
     }
     equipos.sort((a, b) => b.altura - a.altura);
@@ -268,7 +311,7 @@
     if (!window.pdfjsLib) throw new Error("El lector PDF aún está cargando. Reintenta en 2 segundos.");
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://jsdelivr.net';
     const pdf = await pdfjsLib.getDocument({ data: await archivo.arrayBuffer() }).promise;
-    const lista = [], regex = /(\d+)\s+(EXISTENTE|NUEVA)\s+\S+\s+(RF|RRU|MW|TMA|GPS)\s+([\d.]+)\s+([\d.]+)/g;
+    const lista = [], regex = /(\d+)\s+(EXISTENTE|NUEVA)\s+([A-Z0-9_\-]+)\s+(RF|RRU|MW|TMA|GPS)\s+([\d.]+)\s+([\d.]+)/g;
     for (let i = 1; i <= pdf.numPages; i++) {
       const contenido = await (await pdf.getPage(i)).getTextContent();
       const texto = contenido.items.map(item => item.str).join(' ');
@@ -278,7 +321,7 @@
       }
       let m;
       while ((m = regex.exec(texto)) !== null) {
-        lista.push({ item: m[1], tipo: m[3], altura: parseFloat(m[4]), lado: parseFloat(m[5]) >= 180 ? 'IZQ' : 'DER' });
+        lista.push({ item: m[1], operador: m[3].toUpperCase(), tipo: m[4], altura: parseFloat(m[5]), lado: parseFloat(m[6]) >= 180 ? 'IZQ' : 'DER' });
       }
     }
     return lista;
@@ -297,10 +340,11 @@
           if (status !== 'EXISTENTE' && status !== 'NUEVA') return;
           const item = String(norm['ITEM'] || '').trim();
           const tipo = String(norm['TIPO EQUIPO'] || norm['TIPO'] || '').trim().toUpperCase();
+          const operador = String(norm['OPERADOR'] || 'OTROS').trim().toUpperCase();
           if (!item && !tipo) return;
           const az = parseFloat(norm['AZIMUTH (°)'] || norm['AZIMUTH'] || 0);
           const lc = String(norm['LADO'] || '').trim().toUpperCase();
-          lista.push({ item, tipo, altura: parseFloat(norm['ALTURA'] || 0), lado: (lc === 'IZQ' || lc === 'DER') ? lc : (az >= 180 ? 'IZQ' : 'DER') });
+          lista.push({ item, operador, tipo, altura: parseFloat(norm['ALTURA'] || 0), lado: (lc === 'IZQ' || lc === 'DER') ? lc : (az >= 180 ? 'IZQ' : 'DER') });
         });
         resolve(lista);
       };
@@ -319,12 +363,23 @@
 
   document.getElementById('btnRecortar').addEventListener('click', () => {
     if (!imagenBase) return;
-    modoRecorte = !modoRecorte; rectRecorte = null; actualizarEstado();
+    modoRecorte = !modoRecorte;
+    const btnConfirmar = document.getElementById('btnConfirmarRecorte');
+    if (modoRecorte) {
+      const margenX = canvas.width * 0.08, margenY = canvas.height * 0.08;
+      cajaRecorte = { x1: margenX, y1: margenY, x2: canvas.width - margenX, y2: canvas.height - margenY };
+      btnConfirmar.style.display = 'inline-block';
+    } else {
+      cajaRecorte = null;
+      btnConfirmar.style.display = 'none';
+    }
+    redibujar(); actualizarEstado();
   });
 
-  function aplicarRecorte(r) {
-    const x = Math.min(r.x1, r.x2), y = Math.min(r.y1, r.y2);
-    const w = Math.abs(r.x2 - r.x1), h = Math.abs(r.y2 - r.y1);
+  function confirmarRecorteEsquinas() {
+    if (!modoRecorte || !cajaRecorte) return;
+    const x = Math.min(cajaRecorte.x1, cajaRecorte.x2), y = Math.min(cajaRecorte.y1, cajaRecorte.y2);
+    const w = Math.abs(cajaRecorte.x2 - cajaRecorte.x1), h = Math.abs(cajaRecorte.y2 - cajaRecorte.y1);
     if (w < 50 || h < 50) return;
 
     const tempCanvas = document.createElement('canvas');
@@ -335,13 +390,15 @@
     nuevaImg.onload = () => {
       imagenBase = nuevaImg; canvas.width = w; canvas.height = h;
       etiquetas.forEach(et => { et.px -= x; et.py -= y; et.tx -= x; et.ty -= y; });
-      modoRecorte = false; rectRecorte = null;
+      modoRecorte = false; cajaRecorte = null;
+      document.getElementById('btnConfirmarRecorte').style.display = 'none';
       resetearVista(); redibujar(); actualizarEstado(); guardarSesionLocal();
     };
     nuevaImg.src = tempCanvas.toDataURL('image/png');
   }
+  document.getElementById('btnConfirmarRecorte').addEventListener('click', confirmarRecorteEsquinas);
   function actualizarEstado() {
-    if (modoRecorte) estado.textContent = "MODO RECORTE: Arrastra formando un rectángulo sobre la torre.";
+    if (modoRecorte) estado.textContent = "MODO RECORTE: Arrastra las 4 ESQUINAS verdes para ajustar el corte y presiona 'Aplicar Recorte' (o Enter).";
     else if (modoAutoAltura === 1) estado.textContent = "AUTO-ORDENAR (1/2): Haz clic en el CENTRO del equipo más ALTO visible.";
     else if (modoAutoAltura === 2) estado.textContent = "AUTO-ORDENAR (2/2): Ahora haz clic en el CENTRO del equipo más BAJO visible.";
     else if (!imagenBase && !equipos.length) estado.textContent = "Sube o pega (Ctrl+V) la foto de la torre y carga tu lista de equipos.";
@@ -349,7 +406,7 @@
     else if (!equipos.length) estado.textContent = "Foto cargada. Sube PDF/Excel o usa 'Pegar Tabla ATP'.";
     else {
       const act = equipos[indiceSeleccionado], lado = ladoManual || act.lado;
-      estado.textContent = `Seleccionado: ${act.etiqueta} (${lado === 'IZQ' ? 'Izquierda' : 'Derecha'}) — Haz clic sobre la antena.`;
+      estado.textContent = `[${act.operador}] ${act.etiqueta} (${lado === 'IZQ' ? 'Izquierda' : 'Derecha'}) — Haz clic sobre la antena.`;
     }
   }
 
@@ -401,10 +458,27 @@
       ctx.fillText(item.etiqueta, item.tx + (esIzq ? -6 : 6) * escala, item.ty);
     });
 
-    if (modoRecorte && rectRecorte) {
-      ctx.strokeStyle = '#00e676'; ctx.lineWidth = 3 * escala; ctx.setLineDash([8, 6]);
-      ctx.strokeRect(rectRecorte.x1, rectRecorte.y1, rectRecorte.x2 - rectRecorte.x1, rectRecorte.y2 - rectRecorte.y1);
-      ctx.setLineDash([]);
+    if (!paraExportar && modoRecorte && cajaRecorte) {
+      const rx = Math.min(cajaRecorte.x1, cajaRecorte.x2), ry = Math.min(cajaRecorte.y1, cajaRecorte.y2);
+      const rw = Math.abs(cajaRecorte.x2 - cajaRecorte.x1), rh = Math.abs(cajaRecorte.y2 - cajaRecorte.y1);
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.fillRect(0, 0, canvas.width, ry);
+      ctx.fillRect(0, ry + rh, canvas.width, canvas.height - (ry + rh));
+      ctx.fillRect(0, ry, rx, rh);
+      ctx.fillRect(rx + rw, ry, canvas.width - (rx + rw), rh);
+
+      ctx.strokeStyle = '#00e676'; ctx.lineWidth = 3 * escala;
+      ctx.strokeRect(rx, ry, rw, rh);
+
+      const esquinas = [
+        { x: cajaRecorte.x1, y: cajaRecorte.y1 }, { x: cajaRecorte.x2, y: cajaRecorte.y1 },
+        { x: cajaRecorte.x1, y: cajaRecorte.y2 }, { x: cajaRecorte.x2, y: cajaRecorte.y2 }
+      ];
+      esquinas.forEach(p => {
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#00c853'; ctx.lineWidth = 3 * escala;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 12 * escala, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      });
     }
   }
 
@@ -417,16 +491,23 @@
     if (!imagenBase || e.button !== 0) return;
     seMovioElMouse = false;
     const { x, y } = obtenerCoords(e);
-    if (modoRecorte) { inicioRecorte = { x, y }; rectRecorte = { x1: x, y1: y, x2: x, y2: y }; return; }
+    const radio = 35 * Math.max(1, canvas.width / 1000);
 
-    const radio = 30 * Math.max(1, canvas.width / 1000);
-    for (let i = etiquetas.length - 1; i >= 0; i--) {
-      if (Math.hypot(x - etiquetas[i].px, y - etiquetas[i].py) < radio) { arrastrandoIdx = i; piezaArrastrada = 'punta'; return; }
-      if (Math.hypot(x - etiquetas[i].tx, y - etiquetas[i].ty) < radio) { arrastrandoIdx = i; piezaArrastrada = 'texto'; return; }
+    if (modoRecorte && cajaRecorte) {
+      if (Math.hypot(x - cajaRecorte.x1, y - cajaRecorte.y1) < radio) { esquinaRecorteActiva = 'TL'; return; }
+      if (Math.hypot(x - cajaRecorte.x2, y - cajaRecorte.y1) < radio) { esquinaRecorteActiva = 'TR'; return; }
+      if (Math.hypot(x - cajaRecorte.x1, y - cajaRecorte.y2) < radio) { esquinaRecorteActiva = 'BL'; return; }
+      if (Math.hypot(x - cajaRecorte.x2, y - cajaRecorte.y2) < radio) { esquinaRecorteActiva = 'BR'; return; }
+    }
+
+    if (!modoRecorte) {
+      for (let i = etiquetas.length - 1; i >= 0; i--) {
+        if (Math.hypot(x - etiquetas[i].px, y - etiquetas[i].py) < radio) { arrastrandoIdx = i; piezaArrastrada = 'punta'; return; }
+        if (Math.hypot(x - etiquetas[i].tx, y - etiquetas[i].ty) < radio) { arrastrandoIdx = i; piezaArrastrada = 'texto'; return; }
+      }
     }
     paneando = true; inicioPan = { x: e.clientX - panX, y: e.clientY - panY }; visor.style.cursor = 'grabbing';
   });
-
   canvas.addEventListener('dblclick', e => { if (imagenBase && !modoRecorte) borrarEnPosicion(obtenerCoords(e)); });
 
   function borrarEnPosicion({ x, y }) {
@@ -437,9 +518,18 @@
       }
     }
   }
+
   window.addEventListener('mousemove', e => {
     if (!imagenBase) return;
-    if (modoRecorte && inicioRecorte) { const { x, y } = obtenerCoords(e); rectRecorte.x2 = x; rectRecorte.y2 = y; redibujar(); return; }
+    if (modoRecorte && esquinaRecorteActiva) {
+      const { x, y } = obtenerCoords(e);
+      const cx = Math.min(Math.max(0, x), canvas.width), cy = Math.min(Math.max(0, y), canvas.height);
+      if (esquinaRecorteActiva === 'TL') { cajaRecorte.x1 = cx; cajaRecorte.y1 = cy; }
+      if (esquinaRecorteActiva === 'TR') { cajaRecorte.x2 = cx; cajaRecorte.y1 = cy; }
+      if (esquinaRecorteActiva === 'BL') { cajaRecorte.x1 = cx; cajaRecorte.y2 = cy; }
+      if (esquinaRecorteActiva === 'BR') { cajaRecorte.x2 = cx; cajaRecorte.y2 = cy; }
+      redibujar(); return;
+    }
     if (paneando) {
       if (Math.abs(e.clientX - inicioPan.x - panX) > 4 || Math.abs(e.clientY - inicioPan.y - panY) > 4) seMovioElMouse = true;
       panX = e.clientX - inicioPan.x; panY = e.clientY - inicioPan.y; aplicarTransformacion(); return;
@@ -452,7 +542,7 @@
       if (piezaArrastrada === 'punta') { etiquetas[arrastrandoIdx].px = x; etiquetas[arrastrandoIdx].py = y; }
       else if (piezaArrastrada === 'texto') { etiquetas[arrastrandoIdx].tx = x; etiquetas[arrastrandoIdx].ty = y; }
       redibujar();
-    } else {
+    } else if (!modoRecorte) {
       let nuevoHover = -1, nuevaPieza = null;
       for (let i = etiquetas.length - 1; i >= 0; i--) {
         if (Math.hypot(x - etiquetas[i].px, y - etiquetas[i].py) < radio) { nuevoHover = i; nuevaPieza = 'punta'; break; }
@@ -471,7 +561,7 @@
   });
 
   window.addEventListener('mouseup', () => {
-    if (modoRecorte && rectRecorte) { aplicarRecorte(rectRecorte); inicioRecorte = null; return; }
+    esquinaRecorteActiva = null;
     if (arrastrandoIdx !== -1) guardarSesionLocal();
     arrastrandoIdx = -1; piezaArrastrada = null; paneando = false; visor.style.cursor = 'default';
   });
@@ -510,7 +600,7 @@
 
   canvas.addEventListener('contextmenu', e => {
     e.preventDefault();
-    if (!imagenBase) return;
+    if (!imagenBase || modoRecorte) return;
     const { x, y } = obtenerCoords(e), radio = 30 * Math.max(1, canvas.width / 1000);
     for (let i = etiquetas.length - 1; i >= 0; i--) {
       if (Math.hypot(x - etiquetas[i].tx, y - etiquetas[i].ty) < radio || Math.hypot(x - etiquetas[i].px, y - etiquetas[i].py) < radio) {
@@ -536,22 +626,11 @@
     redibujar(false);
   }
 
-  function copiarImagenPortapapeles() {
-    if (!imagenBase) return;
-    redibujar(true);
-    canvas.toBlob(blob => {
-      navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(() => {
-        estado.textContent = "¡Foto etiquetada copiada al portapapeles! Pégala en tu informe con Ctrl+V.";
-      }).catch(() => alert("Tu navegador bloqueó la copia directa. Usa 'Descargar JPG'."));
-      redibujar(false);
-    });
-  }
-
   window.addEventListener('keydown', e => {
     if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
-    if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); etiquetas.pop(); renderizarListaLateral(); redibujar(); actualizarEstado(); guardarSesionLocal(); }
+    if (modoRecorte && e.key === 'Enter') { e.preventDefault(); confirmarRecorteEsquinas(); }
+    else if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); etiquetas.pop(); renderizarListaLateral(); redibujar(); actualizarEstado(); guardarSesionLocal(); }
     else if (e.ctrlKey && e.key.toLowerCase() === 's') { e.preventDefault(); descargarImagen(); }
-    else if (e.ctrlKey && e.key.toLowerCase() === 'c') { e.preventDefault(); copiarImagenPortapapeles(); }
     else if (e.code === 'Space') { e.preventDefault(); invertirLado(); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); borrarEnPosicion(mouseActual); }
   });
@@ -565,7 +644,6 @@
   document.getElementById('btnResetZoom').addEventListener('click', resetearVista);
   document.getElementById('btnDeshacer').addEventListener('click', () => { etiquetas.pop(); renderizarListaLateral(); redibujar(); actualizarEstado(); guardarSesionLocal(); });
   document.getElementById('btnReiniciar').addEventListener('click', () => { etiquetas = []; indiceSeleccionado = 0; renderizarListaLateral(); redibujar(); actualizarEstado(); guardarSesionLocal(); });
-  document.getElementById('btnCopiarImg').addEventListener('click', copiarImagenPortapapeles);
   document.getElementById('btnGuardar').addEventListener('click', descargarImagen);
 
   cargarSesionLocal();
